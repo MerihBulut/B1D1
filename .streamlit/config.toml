@@ -1,0 +1,7 @@
+[theme]
+# Kurumsal renkler: Mavi #2b388f, Yeşil/Turkuaz #00b59f
+primaryColor = "#2b388f"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EEF1F8"
+textColor = "#1A1A2E"
+font = "sans serif"
