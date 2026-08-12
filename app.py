@@ -768,4 +768,3 @@ if st.session_state["generated_pdfs"]:
             mime="application/pdf",
             key=f"download_{dosya_adi}",
         )
-st.title("Sistem Bağlantı Testi Başarılı!")
