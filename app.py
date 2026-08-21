@@ -148,14 +148,14 @@ DUSUNME_TESTLER = {
              hint="4 çift (Örnek: At-Tay): Kahve-Sıvı, Su-Mavi, Ağaç-Büyük, Tabak-Ekmek; her doğru çift 2p; "
                   "aynı soruda 1 ek yanlış çift daha işaretlenirse o çiftin puanı 2-1=1p olur; birden fazla "
                   "yanlış cevap için 0p (Maks 8p)"),
-        item("Soru 2", 5, step=1,
+        item("Soru 2", 5, step=0.5,
              hint="A) Doğru yanıtlar 1-2-4 (Maks 3p; her eksik cevap -0,5p; tümü işaretlenirse 0p) — "
                   "B) 1-2-4 ve 'uçabilir' (Maks 2p; her doğru 0,5p, her ek yanlış -0,5p)"),
-        item("Soru 3", 5, step=1,
+        item("Soru 3", 5, step=0.5,
              hint="A) Doğru yanıtlar 2-4 (Maks 2p; her eksik cevap -0,5p) — "
                   "B) 2-4 ve 'hayvan' (Maks 3p; her yanlış yanıt -0,5p)"),
-        item("Soru 4", 2, step=1, hint="Doğru yanıtlar: 1-2-3; 3'ü de işaretli 2p; her eksik/hatalı şık -0,5p; tümü işaretli 0p"),
-        item("Soru 5", 2, step=1, hint="Doğru yanıtlar: 2-4; her eksik/hatalı cevap -0,5p; tümü işaretli 0p"),
+        item("Soru 4", 2, step=0.5, hint="Doğru yanıtlar: 1-2-3; 3'ü de işaretli 2p; her eksik/hatalı şık -0,5p; tümü işaretli 0p"),
+        item("Soru 5", 2, step=0.5, hint="Doğru yanıtlar: 2-4; her eksik/hatalı cevap -0,5p; tümü işaretli 0p"),
         item("Soru 6", 3, step=1,
              hint="A) 'Hafif / ağır değil' doğruysa 1p — B) Kağıt, tahta, plastik, poşet vb.; her yanlış yanıt -1p (Maks 3p)"),
     ],
@@ -167,7 +167,7 @@ DUSUNME_TESTLER = {
         item("Soru 5", 2, step=1, hint="Havası/iklimi serindir doğruysa 2p"),
         item("Soru 6", 4, step=1, hint="Doğru cevaplar: 6, 15, 4, 4; her doğru cevap 1p (Maks 4p)"),
         item("Soru 7", 2, step=1, hint="Doğru cevaplar: 18, 38; her doğru cevap 1p (Maks 2p)"),
-        item("Soru 8", 5, step=1,
+        item("Soru 8", 5, step=0.5,
              hint="A) Cips, börek, köfte (Maks 3p; her yanlış -0,5p, tümü işaretli 0p) — "
                   "B) 'Şekerli olanları yiyemez, şekersiz olanları yiyebilir' türü açıklama (Maks 2p)"),
     ],
@@ -221,7 +221,10 @@ def render_battery(battery_key, tests_dict):
                     aciklama = st.text_area(
                         f"{soru['label']} - Açıklama (Gözlem)",
                         key=aciklama_key,
-                        placeholder="Gözlemcinin bu madde için notu / davranış açıklaması...",
+                        placeholder=(
+                            "Kısa bir not da yeterlidir (örn. 'hızlı', 'tekrar', "
+                            "'silgi', 'b-d karıştırdı')."
+                        ),
                         height=68,
                     )
                 alinan_toplam += puan
@@ -698,67 +701,165 @@ with rapor_col2:
 
 if "generated_pdfs" not in st.session_state:
     st.session_state["generated_pdfs"] = {}
+if "taslaklar" not in st.session_state:
+    # battery_key -> {"ai_content", "genel_bilgiler", "subtotals", "detayli_veri",
+    #                  "battery_title", "profil_title", "dosya_on_eki"}
+    # Taslak inceleme adımı (Süpervizyon Uzman Yanıtı önerisi): rapor doğrudan
+    # PDF olarak indirilmeden önce, uygulayıcı AI'nin ürettiği yorumu/önerileri
+    # gözden geçirebilir, isterse belirli alt testlere ek bir gözlem notu
+    # ekleyebilir ve AI'nin kendi "öz-kontrol" bulgularını görebilir. Hiçbir
+    # ek işlem yapmak istemeyen kullanıcı için ek not alanları TAMAMEN
+    # OPSİYONELDİR; tek yapılması gereken "Taslağı Onayla ve PDF Oluştur"a
+    # basmaktır.
+    st.session_state["taslaklar"] = {}
 
-if st.button("Rapor Oluştur", type="primary"):
+_BATTERY_INFO = {
+    "bilissel": {
+        "checkbox_key": "rapor_bilissel_secili",
+        "title": "Bilişsel Değerlendirme Gözlem Bataryası",
+        "profil_title": "Bilişsel Değerlendirme Profili",
+        "dosya_on_eki": "Bilissel_Degerlendirme_Raporu",
+        "subtotals": bilissel_subtotals,
+        "detayli_veri": bilissel_detay,
+        "kisa_ad": "Bilişsel Değerlendirme",
+    },
+    "dusunme": {
+        "checkbox_key": "rapor_dusunme_secili",
+        "title": "Düşünme Stratejileri Gözlem Bataryası",
+        "profil_title": "Düşünme Stratejileri Profili",
+        "dosya_on_eki": "Dusunme_Stratejileri_Raporu",
+        "subtotals": dusunme_subtotals,
+        "detayli_veri": dusunme_detay,
+        "kisa_ad": "Düşünme Stratejileri",
+    },
+}
+
+if st.button("📝 Taslak Oluştur", type="primary"):
     if not genel_bilgiler["ogrenci_ad"].strip():
         st.warning("Lütfen önce öğrencinin adı/soyadını girin.")
     elif not api_key_input:
         st.warning("Lütfen kenar çubuğundan OpenAI API anahtarınızı girin (veya secrets içine ekleyin).")
     else:
         from report_generator import generate_report_content
-        from pdf_builder import build_pdf, render_profile_chart
 
-        if st.session_state.get("rapor_bilissel_secili"):
-            with st.spinner("Bilişsel Değerlendirme raporu AI tarafından hazırlanıyor..."):
+        for battery_key, info in _BATTERY_INFO.items():
+            if not st.session_state.get(info["checkbox_key"]):
+                continue
+            with st.spinner(f"{info['kisa_ad']} taslağı AI tarafından hazırlanıyor..."):
                 try:
                     ai_content = generate_report_content(
-                        battery_key="bilissel",
+                        battery_key=battery_key,
                         genel_bilgiler=genel_bilgiler,
-                        subtotals=bilissel_subtotals,
-                        detayli_veri=bilissel_detay,
+                        subtotals=info["subtotals"],
+                        detayli_veri=info["detayli_veri"],
                         api_key=api_key_input,
                     )
-                    chart_png = render_profile_chart(bilissel_subtotals, "Bilişsel Değerlendirme Profili")
-                    pdf_bytes = build_pdf(
-                        battery_key="bilissel",
-                        battery_title="Bilişsel Değerlendirme Gözlem Bataryası",
-                        genel_bilgiler=genel_bilgiler,
-                        subtotals=bilissel_subtotals,
-                        ai_content=ai_content,
-                        chart_png=chart_png,
-                    )
-                    dosya_adi = build_report_filename("Bilissel_Degerlendirme_Raporu", genel_bilgiler)
-                    st.session_state["generated_pdfs"][dosya_adi] = pdf_bytes
-                    st.success("Bilişsel Değerlendirme raporu hazır.")
+                    st.session_state["taslaklar"][battery_key] = {
+                        "ai_content": ai_content,
+                        "genel_bilgiler": dict(genel_bilgiler),
+                        "subtotals": info["subtotals"],
+                        "detayli_veri": info["detayli_veri"],
+                        "battery_title": info["title"],
+                        "profil_title": info["profil_title"],
+                        "dosya_on_eki": info["dosya_on_eki"],
+                    }
+                    st.success(f"{info['kisa_ad']} taslağı hazır — aşağıda inceleyip onaylayabilirsiniz.")
                 except Exception as exc:
-                    st.error(f"Bilişsel Değerlendirme raporu oluşturulamadı: {exc}")
+                    st.error(f"{info['kisa_ad']} taslağı oluşturulamadı: {exc}")
 
-        if st.session_state.get("rapor_dusunme_secili"):
-            with st.spinner("Düşünme Stratejileri raporu AI tarafından hazırlanıyor..."):
-                try:
-                    ai_content = generate_report_content(
-                        battery_key="dusunme",
-                        genel_bilgiler=genel_bilgiler,
-                        subtotals=dusunme_subtotals,
-                        detayli_veri=dusunme_detay,
-                        api_key=api_key_input,
-                    )
-                    chart_png = render_profile_chart(dusunme_subtotals, "Düşünme Stratejileri Profili")
-                    pdf_bytes = build_pdf(
-                        battery_key="dusunme",
-                        battery_title="Düşünme Stratejileri Gözlem Bataryası",
-                        genel_bilgiler=genel_bilgiler,
-                        subtotals=dusunme_subtotals,
-                        ai_content=ai_content,
-                        chart_png=chart_png,
-                    )
-                    dosya_adi = build_report_filename("Dusunme_Stratejileri_Raporu", genel_bilgiler)
-                    st.session_state["generated_pdfs"][dosya_adi] = pdf_bytes
-                    st.success("Düşünme Stratejileri raporu hazır.")
-                except Exception as exc:
-                    st.error(f"Düşünme Stratejileri raporu oluşturulamadı: {exc}")
+if st.session_state["taslaklar"]:
+    st.divider()
+    st.subheader("Taslak İnceleme")
+    st.caption(
+        "Rapor PDF'e dönüştürülmeden önce burada gözden geçirilebilir. Aşağıdaki "
+        "'Uygulayıcı notu' önerileri ve 'AI Öz-Kontrol' bulguları SADECE bu ekranda "
+        "gösterilir; PDF'e eklenmez. Ek bir şey eklemek istemiyorsanız hiçbir alanı "
+        "doldurmadan doğrudan 'Taslağı Onayla ve PDF Oluştur' butonuna geçebilirsiniz."
+    )
+
+    for battery_key, taslak in list(st.session_state["taslaklar"].items()):
+        ai_content = taslak["ai_content"]
+        with st.expander(f"📄 {taslak['battery_title']} — Taslak", expanded=True):
+            self_check = ai_content.get("self_check_notlari") or []
+            if self_check:
+                with st.expander("🔎 AI Öz-Kontrol Notları (süpervizyon için — PDF'e eklenmez)"):
+                    for bulgu in self_check:
+                        st.warning(bulgu)
+
+            for test_adi, sonuc in ai_content.get("alt_testler", {}).items():
+                st.markdown(f"**{test_adi}**")
+                st.write(sonuc.get("yorum", ""))
+                if sonuc.get("oneri"):
+                    st.markdown(f"*Öneri:* {sonuc['oneri']}")
+                editor_notu = (sonuc.get("editor_notu") or "").strip()
+                if editor_notu:
+                    st.info(editor_notu)
+                st.text_area(
+                    "Ek gözleminiz (opsiyonel — emin değilseniz boş bırakabilirsiniz)",
+                    key=f"ek_not_{battery_key}_{test_adi}",
+                    height=60,
+                    placeholder="PDF oluşturulmadan önce bu alt test için eklemek istediğiniz bir gözlem varsa buraya yazın.",
+                )
+                st.divider()
+
+            st.markdown("**Sonuç ve Öneriler (taslak):**")
+            st.write(ai_content.get("sonuc_ve_oneriler", ""))
+            st.caption(
+                "Not: Ek gözlem eklediğiniz alt test(ler) onay sırasında yeniden "
+                "üretilir; bu durumda 'Sonuç ve Öneriler' bölümü de güncel yorumlara "
+                "göre otomatik olarak yeniden sentezlenir."
+            )
+
+            finalize_col1, finalize_col2 = st.columns([1, 1])
+            with finalize_col1:
+                onayla_tiklandi = st.button(
+                    "✅ Taslağı Onayla ve PDF Oluştur", key=f"finalize_{battery_key}", type="primary"
+                )
+            with finalize_col2:
+                sil_tiklandi = st.button("🗑️ Taslağı Sil ve Yeniden Oluştur", key=f"discard_{battery_key}")
+
+            if onayla_tiklandi:
+                from report_generator import finalize_draft_report
+                from pdf_builder import build_pdf, render_profile_chart
+
+                ek_notlar = {
+                    test_adi: st.session_state.get(f"ek_not_{battery_key}_{test_adi}", "")
+                    for test_adi in ai_content.get("alt_testler", {})
+                }
+                with st.spinner("Taslak sonlandırılıyor ve PDF oluşturuluyor..."):
+                    try:
+                        nihai_ai_content = finalize_draft_report(
+                            battery_key=battery_key,
+                            genel_bilgiler=taslak["genel_bilgiler"],
+                            subtotals=taslak["subtotals"],
+                            detayli_veri=taslak["detayli_veri"],
+                            ai_content=ai_content,
+                            ek_notlar=ek_notlar,
+                            api_key=api_key_input,
+                        )
+                        chart_png = render_profile_chart(taslak["subtotals"], taslak["profil_title"])
+                        pdf_bytes = build_pdf(
+                            battery_key=battery_key,
+                            battery_title=taslak["battery_title"],
+                            genel_bilgiler=taslak["genel_bilgiler"],
+                            subtotals=taslak["subtotals"],
+                            ai_content=nihai_ai_content,
+                            chart_png=chart_png,
+                        )
+                        dosya_adi = build_report_filename(taslak["dosya_on_eki"], taslak["genel_bilgiler"])
+                        st.session_state["generated_pdfs"][dosya_adi] = pdf_bytes
+                        del st.session_state["taslaklar"][battery_key]
+                        st.success(f"{taslak['battery_title']} raporu hazır, aşağıdan indirebilirsiniz.")
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"Rapor sonlandırılamadı: {exc}")
+
+            if sil_tiklandi:
+                del st.session_state["taslaklar"][battery_key]
+                st.rerun()
 
 if st.session_state["generated_pdfs"]:
+    st.divider()
     st.markdown("**Hazır Raporlar:**")
     for dosya_adi, pdf_bytes in st.session_state["generated_pdfs"].items():
         st.download_button(
